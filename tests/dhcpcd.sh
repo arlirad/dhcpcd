@@ -57,8 +57,17 @@ rm -rf "$build/root"
 mkdir -p "$build/root/mod" "$build/root/bin" "$build/root/sbin" "$build/root/etc" \
     "$build/output"
 
+# The smoke reports the lease through netctl, so the netctl component has to be
+# present next to this one in the integration tree.
+test -f "$root/utils/netctl/build.sh" || {
+    echo "dhcpcd smoke needs the netctl component: $root/utils/netctl" >&2
+    exit 1
+}
+
 ASTIA_SYSROOT="$sysroot" ASTIA_CRT0="$crt0" ASTIA_TOOL_BUILD="$build/output" \
     "$root/utils/dhcpcd/build.sh"
+ASTIA_SYSROOT="$sysroot" ASTIA_CRT0="$crt0" ASTIA_TOOL_BUILD="$build/output" \
+    "$root/utils/netctl/build.sh"
 
 common="--target=$target -ffreestanding -fno-builtin -fno-pic -fno-pie \
     -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone"

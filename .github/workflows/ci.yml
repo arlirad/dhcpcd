@@ -30,6 +30,12 @@ jobs:
           path: astia
           submodules: false
 
+      - name: Check out netctl
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: arlirad/netctl
+          path: netctl
+
       - name: Expose the pinned LLVM tools
         run: echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
 
@@ -44,9 +50,10 @@ jobs:
 
       - name: Overlay this component
         run: |
-          rm -rf astia/utils/dhcpcd
-          mkdir -p astia/utils/dhcpcd
+          rm -rf astia/utils/dhcpcd astia/utils/netctl
+          mkdir -p astia/utils/dhcpcd astia/utils/netctl
           cp -a component/. astia/utils/dhcpcd/
+          cp -a netctl/. astia/utils/netctl/
 
       - name: Configure
         run: |
