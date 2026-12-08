@@ -72,14 +72,14 @@ ASTIA_SYSROOT="$sysroot" ASTIA_CRT0="$crt0" ASTIA_TOOL_BUILD="$build/output" \
 common="--target=$target -ffreestanding -fno-builtin -fno-pic -fno-pie \
     -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone"
 # shellcheck disable=SC2086
-$clang $common -nostdinc -isystem "$resource/include" -isystem "$sysroot/include" \
+$clang $common -nostdinc -isystem "$resource/include" -isystem "$sysroot/lib/include" -isystem "$sysroot/include" \
     -c "$root/utils/dhcpcd/tests/dhcp_init.c" -o "$build/dhcp_init.o"
 # shellcheck disable=SC2086
 $clang $common -nostdlib -nostartfiles -nodefaultlibs -static -Wl,-no-pie \
     -Wl,-e,_start -Wl,-Ttext-segment=0x40000000 -o "$build/dhcp_init" \
     "$crt0" "$build/dhcp_init.o" "$sysroot/lib/libastia_libc.a" "$builtins"
 # shellcheck disable=SC2086
-$clang $common -nostdinc -isystem "$resource/include" -isystem "$sysroot/include" \
+$clang $common -nostdinc -isystem "$resource/include" -isystem "$sysroot/lib/include" -isystem "$sysroot/include" \
     -c "$root/utils/dhcpcd/tests/ok_init.c" -o "$build/ok_init.o"
 # shellcheck disable=SC2086
 $clang $common -nostdlib -nostartfiles -nodefaultlibs -static -Wl,-no-pie \
