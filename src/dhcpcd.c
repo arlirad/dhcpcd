@@ -620,6 +620,18 @@ static size_t build_request(uint8_t* packet, uint8_t type, uint32_t xid,
 
     offset = option_add(packet, offset, DHCP_OPT_MESSAGE_TYPE, &message, 1);
 
+    // Android's dnsmasq is happier with the options a normal client sends.
+    if (hardware_length == 6) {
+        uint8_t client_identifier[7] = {1,           hardware[0], hardware[1],
+                                        hardware[2], hardware[3], hardware[4],
+                                        hardware[5]};
+
+        offset =
+            option_add(packet, offset, 61, client_identifier, sizeof client_identifier);
+    }
+
+    offset = option_add(packet, offset, 12, "astia", 5);
+
     const uint8_t parameters[] = {DHCP_OPT_SUBNET_MASK, DHCP_OPT_ROUTER, DHCP_OPT_DNS,
                                   DHCP_OPT_LEASE_TIME, DHCP_OPT_SERVER_ID};
 
@@ -637,7 +649,14 @@ static size_t build_request(uint8_t* packet, uint8_t type, uint32_t xid,
         offset = option_add(packet, offset, DHCP_OPT_SERVER_ID, server_id, 4);
     }
 
-    return option_end(packet, offset);
+    size_t length = option_end(packet, offset);
+
+    // RFC 2131 requires the client to send at least 300 octets; some
+    // servers (including Android's dnsmasq) drop shorter DISCOVERs.
+    if (length < 300)
+        length = 300;
+
+    return length;
 }
 
 static uint8_t prefix_from_mask(uint32_t mask) {
@@ -839,11 +858,13 @@ static int run_dhcp(const struct link_info* link, int timeout_seconds,
     }
 
     if (rc < 0) {
-        log_line("dhcpcd: no offer (%d)\n", rc);
+        fprintf(stderr, "dhcpcd: discover failed (%d)\n", rc);
         close(fd);
 
         return -1;
     }
+
+    fprintf(stderr, "dhcpcd: offer %08x server %08x\n", offer.address, offer.server);
 
     struct lease lease = {0};
 
@@ -851,11 +872,14 @@ static int run_dhcp(const struct link_info* link, int timeout_seconds,
                        timeout_seconds * 1000);
 
     if (rc < 0) {
-        log_line("dhcpcd: request failed (%d)\n", rc);
+        fprintf(stderr, "dhcpcd: request failed (%d)\n", rc);
         close(fd);
 
         return -1;
     }
+
+    fprintf(stderr, "dhcpcd: ack %08x prefix %u router %08x\n", lease.address,
+            (unsigned) lease.prefix, lease.router);
 
     if (lease.address == 0) {
         log_line("dhcpcd: %s: server offered no address\n", link->name);
@@ -866,11 +890,13 @@ static int run_dhcp(const struct link_info* link, int timeout_seconds,
 
     if (set_link_up(link) < 0 || set_address(link, lease.address, lease.prefix) < 0 ||
         (lease.router != 0 && set_default_route(link, lease.router) < 0)) {
-        log_line("dhcpcd: configuration failed\n");
+        fprintf(stderr, "dhcpcd: configuration failed\n");
         close(fd);
 
         return -1;
     }
+
+    fprintf(stderr, "dhcpcd: configured %s\n", link->name);
 
     log_dns(&lease);
     // write_resolv_conf(&lease);  /* resolver reads /etc/resolv.yaml */
